@@ -34,9 +34,31 @@
         </div>
       </div>
 
-      <div id="header-mode-pill" class="mode-pill" hidden>
-        <span class="pulse-dot" aria-hidden="true"></span>
-        <span id="header-mode-text">EN → ES</span>
+      <div class="header-controls">
+        <div id="header-mode-pill" class="mode-pill" hidden>
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span id="header-mode-text">EN → ES</span>
+        </div>
+
+        <button
+          type="button"
+          id="sound-toggle-btn"
+          class="sound-toggle"
+          aria-pressed="true"
+          aria-label="Silenciar efectos de sonido"
+          title="Silenciar o activar efectos de sonido"
+        >
+          <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5 6 9H3v6h3l5 4V5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.5 8.5a5 5 0 0 1 0 7" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18.5 5.5a9 9 0 0 1 0 13" />
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" hidden>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5 6 9H3v6h3l5 4V5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="m22 9-6 6m0-6 6 6" />
+          </svg>
+          <span id="sound-toggle-label" class="sound-label">Sonido</span>
+        </button>
       </div>
     </header>
 

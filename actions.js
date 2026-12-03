@@ -12,6 +12,34 @@
     SPEED_MULTIPLIER: 4,
     STREAK_BONUS_STEP: 15,
     TIMER_TICK_MS: 50,
+    VICTORY_MIN_CORRECT: 6,
+    SOUND_STORAGE_KEY: 'bba_sound_enabled',
+  });
+
+  const SOUND_PRESETS = Object.freeze({
+    correct: [
+      { freq: 523.25, duration: 0.11, type: 'triangle', gain: 0.14, delay: 0 },
+      { freq: 659.25, duration: 0.12, type: 'triangle', gain: 0.15, delay: 0.07 },
+      { freq: 783.99, duration: 0.18, type: 'sine', gain: 0.16, delay: 0.14 },
+    ],
+    wrong: [
+      { freq: 230, endFreq: 185, duration: 0.15, type: 'triangle', gain: 0.14, delay: 0 },
+      { freq: 180, endFreq: 135, duration: 0.2, type: 'sawtooth', gain: 0.07, delay: 0.12 },
+    ],
+    timeout: [
+      { freq: 587.33, duration: 0.1, type: 'square', gain: 0.06, delay: 0 },
+      { freq: 440, duration: 0.1, type: 'square', gain: 0.06, delay: 0.12 },
+      { freq: 293.66, endFreq: 220, duration: 0.22, type: 'triangle', gain: 0.12, delay: 0.24 },
+    ],
+    victory: [
+      { freq: 523.25, duration: 0.13, type: 'triangle', gain: 0.14, delay: 0 },
+      { freq: 659.25, duration: 0.13, type: 'triangle', gain: 0.15, delay: 0.1 },
+      { freq: 783.99, duration: 0.14, type: 'triangle', gain: 0.16, delay: 0.2 },
+      { freq: 1046.5, duration: 0.36, type: 'sine', gain: 0.18, delay: 0.3 },
+    ],
+    toggleOn: [
+      { freq: 660, endFreq: 880, duration: 0.08, type: 'sine', gain: 0.1, delay: 0 },
+    ],
   });
 
   const MODES = Object.freeze({
@@ -270,6 +298,7 @@
     deadlineMs: 0,
     remainingSec: CONFIG.QUESTION_SECONDS,
     activeQuestion: null,
+    soundEnabled: true,
   };
 
   /**
@@ -283,6 +312,10 @@
     },
     headerModePill: document.getElementById('header-mode-pill'),
     headerModeText: document.getElementById('header-mode-text'),
+    soundToggleBtn: document.getElementById('sound-toggle-btn'),
+    soundToggleLabel: document.getElementById('sound-toggle-label'),
+    soundIconOn: document.querySelector('#sound-toggle-btn .icon-sound-on'),
+    soundIconOff: document.querySelector('#sound-toggle-btn .icon-sound-off'),
     modeButtons: Array.from(document.querySelectorAll('.mode-card')),
     startBtn: document.getElementById('start-btn'),
 
@@ -320,6 +353,109 @@
     restartBtn: document.getElementById('restart-btn'),
     changeModeBtn: document.getElementById('change-mode-btn'),
   };
+
+  /* -------------------------------------------------------------------------- */
+  /* Motor de audio (Web Audio API)                                             */
+  /* -------------------------------------------------------------------------- */
+
+  const SoundEngine = (() => {
+    let audioCtx = null;
+
+    function ensureContext() {
+      if (typeof window === 'undefined') return null;
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return null;
+
+      if (!audioCtx) {
+        audioCtx = new AudioCtor();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function scheduleTone(ctx, note) {
+      const startTime = ctx.currentTime + (note.delay || 0);
+      const duration = note.duration || 0.12;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = note.type || 'sine';
+      osc.frequency.setValueAtTime(note.freq, startTime);
+      if (note.endFreq) {
+        osc.frequency.exponentialRampToValueAtTime(
+          Math.max(20, note.endFreq),
+          startTime + duration
+        );
+      }
+
+      const peak = note.gain || 0.12;
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.linearRampToValueAtTime(peak, startTime + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + duration + 0.02);
+    }
+
+    return {
+      unlock() {
+        ensureContext();
+      },
+      play(effectName) {
+        if (!state.soundEnabled) return;
+        const notes = SOUND_PRESETS[effectName];
+        if (!notes) return;
+
+        const ctx = ensureContext();
+        if (!ctx) return;
+        notes.forEach((note) => scheduleTone(ctx, note));
+      },
+    };
+  })();
+
+  function loadSoundPreference() {
+    try {
+      const saved = window.localStorage.getItem(CONFIG.SOUND_STORAGE_KEY);
+      if (saved === 'false') return false;
+    } catch {
+      // Ignorar restricciones de almacenamiento en contextos privados
+    }
+    return true;
+  }
+
+  function saveSoundPreference(enabled) {
+    try {
+      window.localStorage.setItem(CONFIG.SOUND_STORAGE_KEY, String(enabled));
+    } catch {
+      // Ignorar restricciones de almacenamiento en contextos privados
+    }
+  }
+
+  function updateSoundButtonUI() {
+    const enabled = state.soundEnabled;
+    dom.soundToggleBtn.classList.toggle('is-muted', !enabled);
+    dom.soundToggleBtn.setAttribute('aria-pressed', String(enabled));
+    dom.soundToggleBtn.setAttribute(
+      'aria-label',
+      enabled ? 'Silenciar efectos de sonido' : 'Activar efectos de sonido'
+    );
+    dom.soundToggleLabel.textContent = enabled ? 'Sonido' : 'Silencio';
+    dom.soundIconOn.hidden = !enabled;
+    dom.soundIconOff.hidden = enabled;
+  }
+
+  function toggleSound() {
+    state.soundEnabled = !state.soundEnabled;
+    saveSoundPreference(state.soundEnabled);
+    updateSoundButtonUI();
+    if (state.soundEnabled) {
+      SoundEngine.play('toggleOn');
+    }
+  }
 
   /* -------------------------------------------------------------------------- */
   /* Utilidades                                                                 */
@@ -425,6 +561,7 @@
 
   function startGame() {
     stopTimer();
+    SoundEngine.unlock();
     state.deck = shuffleArray(QUESTION_BANK).slice(0, CONFIG.TOTAL_QUESTIONS);
     state.currentIndex = 0;
     state.score = 0;
@@ -518,9 +655,11 @@
       earnedPoints = CONFIG.BASE_POINTS + speedBonus + streakBonus;
       state.score += earnedPoints;
       updateHudStats(true);
+      SoundEngine.play('correct');
     } else {
       state.streak = 0;
       updateHudStats(false);
+      SoundEngine.play('wrong');
     }
 
     paintOptionStates(selectedIndex);
@@ -539,6 +678,7 @@
     state.isLocked = true;
     state.streak = 0;
     updateHudStats(false);
+    SoundEngine.play('timeout');
 
     const { correctAnswer, item } = state.activeQuestion;
     paintOptionStates(-1);
@@ -653,6 +793,9 @@
     dom.academicScore.textContent = `${state.categoryStats.Academic} / 6`;
 
     showScreen('result');
+    if (state.correctCount >= CONFIG.VICTORY_MIN_CORRECT) {
+      SoundEngine.play('victory');
+    }
   }
 
   function returnToStart() {
@@ -683,10 +826,14 @@
   }
 
   function bindEvents() {
+    state.soundEnabled = loadSoundPreference();
+    updateSoundButtonUI();
+
     dom.modeButtons.forEach((btn) => {
       btn.addEventListener('click', () => selectMode(btn.dataset.mode));
     });
 
+    dom.soundToggleBtn.addEventListener('click', toggleSound);
     dom.startBtn.addEventListener('click', startGame);
     dom.nextBtn.addEventListener('click', advanceQuestion);
     dom.restartBtn.addEventListener('click', startGame);
