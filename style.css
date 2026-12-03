@@ -163,8 +163,44 @@ body {
 .header-controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 10px;
   flex-shrink: 0;
+}
+
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid var(--border-subtle);
+}
+
+.lang-btn {
+  appearance: none;
+  cursor: pointer;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  background: transparent;
+  transition: background var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.lang-btn:hover:not(.is-selected) {
+  color: var(--text-primary);
+}
+
+.lang-btn.is-selected {
+  color: #03121a;
+  background: linear-gradient(135deg, var(--neon-cyan), #38bdf8);
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.32);
 }
 
 .mode-pill {
@@ -592,10 +628,15 @@ kbd {
 }
 
 .stat-timer {
-  min-width: 72px;
+  min-width: 118px;
   justify-content: center;
   border-color: rgba(168, 85, 247, 0.35);
   color: #e9d5ff;
+}
+
+.stat-timer #timer-value {
+  min-width: 28px;
+  text-align: right;
 }
 
 .stat-timer.is-urgent {
